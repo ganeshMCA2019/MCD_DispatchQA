@@ -1,0 +1,169 @@
+/* -----------------------------
+   Base font size
+--------------------------------*/
+html {
+    font-size: 14px;
+    position: relative;
+    min-height: 100%;
+}
+
+@media (min-width: 768px) {
+    html {
+        font-size: 16px;
+    }
+}
+
+body {
+    margin: 0;
+    padding-bottom: 60px; /* Space for footer or bottom elements */
+}
+
+/* -----------------------------
+   Common row layout for labels + fields
+--------------------------------*/
+.form-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap; /* Allows wrapping on smaller screens */
+    margin-bottom: 10px;
+    gap: 8px; /* Slightly more consistent spacing */
+}
+
+/* -----------------------------
+   Consistent label style
+--------------------------------*/
+.form-label-big {
+    flex: 0 0 180px;
+    min-width: 180px;
+    font-size: 1.1rem;
+    font-weight: bold;
+}
+
+/* -----------------------------
+   Inputs, dropdowns, upload buttons
+--------------------------------*/
+.select-big,
+.input-big,
+.upload-btn {
+    flex: 1 1 auto;
+    max-width: 300px; /* Keeps nice width on desktop */
+    min-width: 140px; /* Slightly smaller for very narrow screens */
+    font-size: 1rem;
+    padding: 6px 8px;
+    box-sizing: border-box;
+}
+
+/* Upload button tweaks */
+.upload-btn {
+    margin-right: 10px;
+}
+
+/* Light green state for successfully uploaded photos */
+.uploaded-btn {
+    background-color: #90ee90 !important;
+    color: black !important;
+}
+
+/* -----------------------------
+   Status text
+--------------------------------*/
+.status-text {
+    flex: 1;
+    color: green;
+    font-size: 0.95rem;
+}
+
+/* -----------------------------
+   Action buttons
+--------------------------------*/
+.action-btn {
+    min-width: 200px;
+    font-size: 1rem;
+    margin-right: 10px;
+    margin-bottom: 10px; /* On narrow screens */
+    padding: 8px 12px;
+}
+
+button:disabled {
+    opacity: 0.6;
+}
+
+/* Optional container spacing */
+.container {
+    padding: 20px;
+}
+
+/* -----------------------------
+   Success/Error messages
+--------------------------------*/
+.success-msg {
+    color: #155724;
+    background-color: #d4edda;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.95rem;
+}
+
+.error-msg {
+    color: #721c24;
+    background-color: #f8d7da;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.95rem;
+}
+
+/* -----------------------------
+   Mobile view adjustments
+--------------------------------*/
+@media (max-width: 768px) {
+    .form-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px; /* More comfortable stacking */
+    }
+
+    .form-label-big {
+        flex: none;
+        width: 100%;
+        margin-bottom: 4px; /* Slight spacing under label */
+    }
+
+    .select-big,
+    .input-big,
+    .upload-btn,
+    .action-btn {
+        max-width: 100%;
+        width: 100%;
+    }
+
+    .upload-btn {
+        margin-right: 0;
+    }
+}
+
+/* Style View buttons to look consistent and polished */
+#photoButtons .btn-info {
+    min-width: 70px;
+    font-size: 0.875rem; /* Slightly smaller text */
+    padding: 5px 10px;
+    border-radius: 4px;
+    transition: background-color 0.3s ease;
+}
+
+    #photoButtons .btn-info:hover,
+    #photoButtons .btn-info:focus {
+        background-color: #0b5ed7; /* Slightly darker blue on hover/focus */
+        border-color: #0a58ca;
+        color: #fff;
+    }
+
+    /* Optional: disabled state if needed */
+    #photoButtons .btn-info:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+/* Margin utility (`ms-2` already adds left margin) can be adjusted */
+.btn-info.ms-2 {
+    margin-left: 0.5rem;
+}

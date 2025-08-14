@@ -1,0 +1,379 @@
+﻿@{
+    // ViewData["Title"] = "MCD DISPATCH";
+}
+<h2>@ViewData["Title"]</h2>
+
+<!-- Work Order -->
+<div class="form-row">
+    <label for="ddlWorkOrders" class="form-label-big">Work Order:</label>
+    <select id="ddlWorkOrders" class="form-select select-big">
+        <option value="">--Select Work Order--</option>
+    </select>
+</div>
+
+<!-- Container Number -->
+<div class="form-row">
+    <label for="ddlContainers" class="form-label-big">Container Number:</label>
+    <select id="ddlContainers" class="form-select select-big" disabled>
+        <option value="">--Select Container--</option>
+    </select>
+</div>
+
+
+
+<!-- Photo Upload Buttons -->
+<div id="photoButtons" style="margin-top:20px;">
+    @{
+        var photoLabels = new Dictionary<int, string> {
+    {1, "Empty Container"},
+    {2, "Container No. Image"},
+    {3, "Half Container"},
+    {4, "Full Container"},
+    {5, "Door Closed Both"},
+    {6, "Sealed photo with both seal"},
+    {7, "Single Seal RFID"},
+    {8, "Single Seal Shipping Line"}
+    };
+    }
+    @for (int i = 1; i <= 8; i++)
+    {
+        <div class="form-row">
+            <label class="form-label-big">@photoLabels[i]:</label>
+            <input type="file" id="photoInput_@i" name="file" accept="image/*" capture="camera" style="display:none;" disabled />
+            <button type="button" id="btnPhoto_@i" disabled class="btn btn-secondary upload-btn">
+                Take/Upload @photoLabels[i]
+            </button>
+            <!-- View button (hidden until file uploaded) -->
+            <button type="button" id="btnViewPhoto_@i" class="btn btn-info ms-2" style="display:none;">
+                View
+            </button>
+            <span id="status_@i" class="status-text"></span>
+        </div>
+
+        <!-- Manual Override -->
+<div id="manualContainerOverride" style="display:none; margin-top:10px;">
+    <label class="form-label-big">Enter Container Number Manual:</label>
+    <input type="text" id="txtManualContainerNo" class="form-control input-big" placeholder="Enter container number manually" />
+    <button id="btnValidateContainerNo" class="btn btn-primary ms-2">Validate</button>
+    <span id="manualContainerMsg" class="ms-2"></span>
+</div>
+    }
+</div>
+
+<!-- Receiver Email -->
+<div class="form-row">
+    <label for="receiverEmail" class="form-label-big">Receiver Email:</label>
+    <input type="email" id="receiverEmail" class="form-control input-big" placeholder="Enter receiver email" />
+</div>
+
+<!-- Action Buttons -->
+<div style="margin-top:20px;">
+    <button id="btnGeneratePdf1" disabled class="btn btn-success action-btn">Generate PDF (3 Images)</button>
+    <button id="btnGeneratePdf2" disabled class="btn btn-success action-btn">Generate PDF (5 Images)</button>
+    <button id="btnSendEmail" disabled class="btn btn-warning action-btn">Send Email</button>
+
+    <!-- Loader -->
+    <span id="emailLoader" style="display:none; margin-left:10px;">
+        <div class="spinner-border spinner-border-sm text-primary" role="status">
+            <span class="visually-hidden">Sending...</span>
+        </div>
+        Sending...
+    </span>
+    <span id="emailStatus" style="margin-left:10px;"></span>
+
+
+</div>
+
+<!-- Modal (Bootstrap 5) -->
+<div class="modal fade" id="imagePreviewModal" tabindex="-1" aria-labelledby="imagePreviewLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="imagePreviewLabel">Image Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="modalImage" src="" alt="Preview Image" style="max-width: 100%; max-height: 75vh; object-fit: contain;" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    const photoLabels = {
+        1: "Empty Container",
+        2: "Container No. Image",
+        3: "Half Container",
+        4: "Full Container",
+        5: "Door Closed Both",
+        6: "Sealed photo with both seal",
+        7: "Single Seal RFID",
+        8: "Single Seal Shipping Line"
+    };
+    let uploadedPhotos = {};
+
+    function getPhotoArrayForPdf(requiredIndexes) {
+        return requiredIndexes.map(idx => uploadedPhotos[idx]).filter(x => x);
+    }
+
+    $(document).ready(function () {
+
+        // Load Work Orders
+        $.getJSON('@Url.Action("GetWorkOrders")', function (data) {
+            $('#ddlWorkOrders').append(
+                data.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+            );
+        });
+
+        $('#ddlWorkOrders').change(function () {
+            let woId = $(this).val();
+            resetAll();
+            if (woId) {
+                $('#ddlContainers').prop('disabled', false);
+                $.getJSON('@Url.Action("GetContainers")?workOrderId=' + woId, function (data) {
+                    $('#ddlContainers').empty().append('<option value="">--Select Container--</option>')
+                        .append(data.map(c => `<option value="${c.number}">${c.number}</option>`).join(''));
+                });
+            }
+        });
+
+        $('#ddlContainers').change(function () {
+            resetPhotos();
+            if ($(this).val()) {
+                enablePhoto(1);
+            }
+        });
+
+        // Bind upload triggers
+        for (let i = 1; i <= 8; i++) {
+            $(`#btnPhoto_${i}`).on('click', () => $(`#photoInput_${i}`).click());
+            $(`#photoInput_${i}`).on('change', function () {
+                if (this.files.length) uploadPhoto(i, this.files[0]);
+            });
+        }
+
+        $('#btnValidateContainerNo').click(function () {
+            const manualNo = $('#txtManualContainerNo').val().trim();
+            const selectedNo = $('#ddlContainers').val();
+            if (!manualNo) {
+                $('#manualContainerMsg').removeClass('success-msg').addClass('error-msg').text('Please enter container number.');
+                return;
+            }
+            if (manualNo === selectedNo) {
+                $('#manualContainerMsg').removeClass('error-msg').addClass('success-msg').text('Container number matched successfully!');
+                setTimeout(() => { $('#manualContainerMsg').text('').removeClass('success-msg'); }, 3000);
+                $('#manualContainerOverride').hide();
+                enablePhoto(3);
+                updateGenerateButtons();
+            } else {
+                $('#manualContainerMsg').removeClass('success-msg').addClass('error-msg').text('Manual number does not match selected container.');
+            }
+        });
+
+        function uploadPhoto(index, file) {
+            let formData = new FormData();
+            formData.append('photoIndex', index);
+            formData.append('file', file);
+            $('#status_' + index).text('Uploading...');
+
+            $.ajax({
+                url: '@Url.Action("UploadPhoto")',
+                type: 'POST',
+                data: formData,
+                contentType: false,
+                processData: false,
+                success: function (res) {
+                    if (res.success) {
+                        uploadedPhotos[index] = res.fileName;
+                        $('#status_' + index).text('Uploaded');
+                        $(`#btnPhoto_${index}`).addClass('uploaded-btn');
+
+                        // Configure View button
+                        $(`#btnViewPhoto_${index}`).show().off('click').on('click', function () {
+                            $('#modalImage').attr('src', '/uploads/' + res.fileName);
+                            var myModal = new bootstrap.Modal(document.getElementById('imagePreviewModal'));
+                            myModal.show();
+                        });
+
+                        if (index === 2) {
+                            validateContainerImage(res.fileName);
+                        } else {
+                            if (index < 8) enablePhoto(index + 1);
+                            updateGenerateButtons();
+                        }
+                    } else {
+                        $('#status_' + index).text('Upload failed: ' + (res.error || 'Unknown error'));
+                        $(`#btnPhoto_${index}`).removeClass('uploaded-btn');
+                        $(`#btnViewPhoto_${index}`).hide();
+                    }
+                },
+                error: function (xhr, status, error) {
+                    $('#status_' + index).text('Upload error: ' + error);
+                    $(`#btnViewPhoto_${index}`).hide();
+                }
+            });
+        }
+
+        function validateContainerImage(fileName) {
+            $.ajax({
+                url: '@Url.Action("ValidateContainerImageOcr")',
+                type: 'POST',
+                data: { fileName },
+                success: function (ocrRes) {
+                    const selectedNo = $('#ddlContainers').val();
+                    if (ocrRes.success) {
+                        const ocrText = (ocrRes.ocrText || '').trim();
+                        if (ocrText && ocrText === selectedNo) {
+                            $('#manualContainerOverride').hide();
+                            enablePhoto(3);
+                            updateGenerateButtons();
+                        } else {
+                            $('#manualContainerOverride').show();
+                            $('#manualContainerMsg').addClass('error-msg').text('OCR mismatch. Enter manually.');
+                            disableFrom(3);
+                        }
+                    } else {
+                        $('#manualContainerOverride').show();
+                        $('#manualContainerMsg').addClass('error-msg').text('OCR failed. Enter manually.');
+                        disableFrom(3);
+                    }
+                },
+                error: function () {
+                    $('#manualContainerOverride').show();
+                    $('#manualContainerMsg').addClass('error-msg').text('OCR error. Enter manually.');
+                    disableFrom(3);
+                }
+            });
+        }
+
+        function enablePhoto(index) {
+            $(`#btnPhoto_${index}`).prop('disabled', false);
+            $(`#photoInput_${index}`).prop('disabled', false);
+        }
+        function disableFrom(startIndex) {
+            for (let i = startIndex; i <= 8; i++) {
+                $(`#btnPhoto_${i}`).prop('disabled', true);
+                $(`#photoInput_${i}`).prop('disabled', true).val('');
+                $(`#status_${i}`).text('');
+                $(`#btnViewPhoto_${i}`).hide();
+                delete uploadedPhotos[i];
+            }
+            updateGenerateButtons();
+        }
+        function resetPhotos() {
+            uploadedPhotos = {};
+            for (let i = 1; i <= 8; i++) {
+                $(`#btnPhoto_${i}`).prop('disabled', true);
+                $(`#photoInput_${i}`).prop('disabled', true).val('');
+                $(`#status_${i}`).text('');
+                $(`#btnViewPhoto_${i}`).hide();
+            }
+        }
+        function resetAll() {
+            $('#ddlContainers').val('').prop('disabled', true);
+            $('#manualContainerOverride').hide();
+            $('#manualContainerMsg').text('').removeClass('success-msg error-msg');
+            resetPhotos();
+            disableGenerateButtons();
+            $('#btnSendEmail').prop('disabled', true);
+        }
+        function disableGenerateButtons() {
+            $('#btnGeneratePdf1, #btnGeneratePdf2').prop('disabled', true);
+        }
+        function updateGenerateButtons() {
+            const first3Ready = uploadedPhotos[1] && uploadedPhotos[2] && uploadedPhotos[3];
+            const last5Ready = uploadedPhotos[4] && uploadedPhotos[5] && uploadedPhotos[6] && uploadedPhotos[7] && uploadedPhotos[8];
+            $('#btnGeneratePdf1').prop('disabled', !first3Ready);
+            $('#btnGeneratePdf2').prop('disabled', !last5Ready);
+        }
+
+        $('#btnGeneratePdf2').click(() => {
+            const photos = getPhotoArrayForPdf([4, 5, 6, 7, 8]);
+            const selectedWorkOrder = $('#ddlWorkOrders option:selected').text();
+            const containerNumber = $('#ddlContainers').val();
+            generatePdf(photos, selectedWorkOrder, containerNumber);
+        });
+        $('#btnGeneratePdf1').click(() => {
+            const photos = getPhotoArrayForPdf([1, 2, 3]);
+            const selectedWorkOrder = $('#ddlWorkOrders option:selected').text();
+            const containerNumber = $('#ddlContainers').val();
+            generatePdf_1(photos, selectedWorkOrder, containerNumber);
+        });
+
+        function generatePdf(photos, selectedWorkOrder, containerNumber) {
+            $.ajax({
+                url: '@Url.Action("GeneratePdf")',
+                type: 'POST',
+                traditional: true,
+                data: { photoFiles: photos, selectedWorkOrder, containerNumber },
+                success: function (res) {
+                    if (res.success) {
+                        alert('PDF generated successfully!');
+                        @* window.open(res.pdfPath, '_blank'); *@
+                        $('#btnSendEmail').prop('disabled', false);
+                    } else {
+                        alert('Error generating PDF: ' + (res.error || 'Unknown error'));
+                    }
+                },
+                error: function () {
+                    alert('Server error during PDF generation.');
+                }
+            });
+        }
+
+        function generatePdf_1(photos, selectedWorkOrder, containerNumber) {
+            $.ajax({
+                url: '@Url.Action("GeneratePdf_1")',
+                type: 'POST',
+                traditional: true,
+                data: { photoFiles: photos, selectedWorkOrder, containerNumber },
+                success: function (res) {
+                    if (res.success) {
+                        alert('PDF generated successfully!');
+                        @* window.open(res.pdfPath, '_blank'); *@
+                        @* $('#btnSendEmail').prop('disabled', false); *@
+                    } else {
+                        alert('Error generating PDF: ' + (res.error || 'Unknown error'));
+                    }
+                },
+                error: function () {
+                    alert('Server error during PDF generation.');
+                }
+            });
+        }
+
+        $('#btnSendEmail').click(function () {
+            let receiverEmail = $('#receiverEmail').val();
+            if (!receiverEmail) {
+                alert('Please enter receiver email.');
+                return;
+            }
+
+            // Show loader and disable button while sending
+            $('#emailLoader').show();
+            $('#btnSendEmail').prop('disabled', true).text('Sending...');
+
+            $.post('@Url.Action("SendEmail")', { receiverEmail }, function (res) {
+                if (res.success) {
+                    // Show success message with tick icon
+                    $('#emailStatus').html('&#10003; Email sent successfully!').css('color', 'green'); // ✔ tick
+                } else {
+                    $('#emailStatus').text('Error sending email: ' + (res.error || 'Unknown error')).css('color', 'red');
+                }
+            })
+                .fail(function () {
+                    $('#emailStatus').text('Server error while sending email.').css('color', 'red');
+                })
+                .always(function () {
+                    $('#emailLoader').hide();
+                    $('#btnSendEmail').prop('disabled', false).text('Send Email');
+                });
+        });
+
+
+    });
+</script>

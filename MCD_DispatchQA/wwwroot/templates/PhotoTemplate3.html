@@ -1,0 +1,64 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>Container Photo Capture PDF - 3 Images</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .photo-item {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+            box-shadow: 0 0 5px #ddd;
+            background-color: #fafafa;
+        }
+
+        .photo-headline {
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .photo-img {
+            max-width: 100%;
+            max-height: 150px;
+            object-fit: contain;
+            border: 1px solid #999;
+            background: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+    <h1>Container Photo Capture (3 Images)</h1>
+    <div class="grid-container">
+        <div class="photo-item">
+            <div class="photo-headline">{{headline1}}</div>
+            <img src="{{image1}}" alt="{{headline1}}" class="photo-img" />
+        </div>
+        <div class="photo-item">
+            <div class="photo-headline">{{headline2}}</div>
+            <img src="{{image2}}" alt="{{headline2}}" class="photo-img" />
+        </div>
+        <div class="photo-item">
+            <div class="photo-headline">{{headline3}}</div>
+            <img src="{{image3}}" alt="{{headline3}}" class="photo-img" />
+        </div>
+    </div>
+</body>
+</html>
